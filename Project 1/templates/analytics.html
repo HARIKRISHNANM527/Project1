@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - ClaimWatch AI{% endblock %}
+
+{% block content %}
+<div class="analytics-page">
+    <div class="page-header">
+        <h1>Fraud Analytics</h1>
+        <p>Deep insights into fraud patterns and trends</p>
+    </div>
+
+    <div class="analytics-grid">
+        <div class="chart-card">
+            <h3>Top Fraud Locations</h3>
+            <canvas id="locationsChart"></canvas>
+        </div>
+        
+        <div class="chart-card">
+            <h3>Top Fraud Hospitals</h3>
+            <canvas id="hospitalsChart"></canvas>
+        </div>
+        
+        <div class="chart-card">
+            <h3>Age Distribution</h3>
+            <canvas id="ageChart"></canvas>
+        </div>
+        
+        <div class="chart-card">
+            <h3>Claim Amount Distribution</h3>
+            <canvas id="amountChart"></canvas>
+        </div>
+    </div>
+
+    <div class="fraud-rings-section">
+        <h2>Detected Fraud Rings</h2>
+        <div id="fraudRingsList" class="fraud-rings-list"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadAnalytics() {
+        try {
+            const response = await fetch('/api/analytics');
+            const data = await response.json();
+            
+            if (data.success) {
+                updateCharts(data.patterns);
+            }
+            
+            const ringsResponse = await fetch('/api/fraud-rings');
+            const ringsData = await ringsResponse.json();
+            
+            if (ringsData.success) {
+                displayFraudRings(ringsData.fraud_rings);
+            }
+        } catch (error) {
+            console.error('Error loading analytics:', error);
+        }
+    }
+
+    function updateCharts(patterns) {
+        // Locations chart
+        if (patterns.high_risk_locations && patterns.high_risk_locations.length > 0) {
+            const locCtx = document.getElementById('locationsChart').getContext('2d');
+            new Chart(locCtx, {
+                type: 'bar',
+                data: {
+                    labels: patterns.high_risk_locations.map(l => l.location),
+                    datasets: [{
+                        label: 'Fraud Count',
+                        data: patterns.high_risk_locations.map(l => l.count),
+                        backgroundColor: 'rgba(239, 68, 68, 0.8)'
+                    }]
+                },
+                options: { responsive: true }
+            });
+        }
+        
+        // Hospitals chart
+        if (patterns.high_risk_hospitals && patterns.high_risk_hospitals.length > 0) {
+            const hospCtx = document.getElementById('hospitalsChart').getContext('2d');
+            new Chart(hospCtx, {
+                type: 'bar',
+                data: {
+                    labels: patterns.high_risk_hospitals.map(h => h.hospital),
+                    datasets: [{
+                        label: 'Fraud Count',
+                        data: patterns.high_risk_hospitals.map(h => h.count),
+                        backgroundColor: 'rgba(245, 158, 11, 0.8)'
+                    }]
+                },
+                options: { responsive: true }
+            });
+        }
+        
+        // Age distribution
+        if (patterns.age_distribution && patterns.age_distribution.length > 0) {
+            const ageCtx = document.getElementById('ageChart').getContext('2d');
+            new Chart(ageCtx, {
+                type: 'pie',
+                data: {
+                    labels: patterns.age_distribution.map(a => a.age_group),
+                    datasets: [{
+                        data: patterns.age_distribution.map(a => a.count),
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.8)',
+                            'rgba(16, 185, 129, 0.8)',
+                            'rgba(245, 158, 11, 0.8)',
+                            'rgba(139, 92, 246, 0.8)',
+                            'rgba(236, 72, 153, 0.8)',
+                            'rgba(239, 68, 68, 0.8)'
+                        ]
+                    }]
+                },
+                options: { responsive: true }
+            });
+        }
+        
+        // Amount distribution
+        if (patterns.amount_distribution && patterns.amount_distribution.length > 0) {
+            const amtCtx = document.getElementById('amountChart').getContext('2d');
+            new Chart(amtCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: patterns.amount_distribution.map(a => a.amount_range),
+                    datasets: [{
+                        data: patterns.amount_distribution.map(a => a.count),
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.8)',
+                            'rgba(59, 130, 246, 0.8)',
+                            'rgba(245, 158, 11, 0.8)',
+                            'rgba(239, 68, 68, 0.8)',
+                            'rgba(220, 38, 38, 0.8)'
+                        ]
+                    }]
+                },
+                options: { responsive: true }
+            });
+        }
+    }
+
+    function displayFraudRings(rings) {
+        const container = document.getElementById('fraudRingsList');
+        
+        if (!rings || rings.length === 0) {
+            container.innerHTML = '<p class="no-data">No fraud rings detected yet</p>';
+            return;
+        }
+        
+        container.innerHTML = rings.map(ring => `
+            <div class="fraud-ring-card">
+                <h4>Ring #${ring.ring_id}</h4>
+                <p><strong>Size:</strong> ${ring.size} claims</p>
+                <p><strong>Claims:</strong> ${ring.claims.join(', ')}</p>
+            </div>
+        `).join('');
+    }
+
+    loadAnalytics();
+</script>
+{% endblock %}

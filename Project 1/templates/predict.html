@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Predict - ClaimWatch AI{% endblock %}
+
+{% block content %}
+<div class="predict-page">
+    <div class="page-header">
+        <h1>Fraud Prediction</h1>
+        <p>Analyze insurance claims for fraud detection</p>
+    </div>
+
+    <div class="predict-container">
+        <div class="predict-form-card">
+            <h2>Claim Details</h2>
+            <form id="predictForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Insurance Type</label>
+                        <select name="insurance_type" required>
+                            <option value="">Select insurance type</option>
+                            <option value="auto">Auto/Car Insurance</option>
+                            <option value="health">Health Insurance</option>
+                            <option value="life">Life Insurance</option>
+                            <option value="home">Home/Property Insurance</option>
+                            <option value="travel">Travel Insurance</option>
+                            <option value="business">Business Insurance</option>
+                            <option value="disability">Disability Insurance</option>
+                            <option value="liability">Liability Insurance</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Claim Amount ($)</label>
+                        <input type="number" name="claim_amount" required min="0" step="0.01">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Customer Age</label>
+                        <input type="number" name="customer_age" required min="18" max="100">
+                    </div>
+                    <div class="form-group">
+                        <label>Previous Claims</label>
+                        <input type="number" name="previous_claims" required min="0">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Policy Age (months)</label>
+                        <input type="number" name="policy_age" required min="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Days Since Policy</label>
+                        <input type="number" name="days_since_policy" required min="0">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Incident Type</label>
+                        <select name="accident_type" required>
+                            <option value="">Select incident type</option>
+                            <option value="collision">Collision/Accident</option>
+                            <option value="theft">Theft</option>
+                            <option value="fire">Fire</option>
+                            <option value="natural_disaster">Natural Disaster</option>
+                            <option value="vandalism">Vandalism</option>
+                            <option value="medical">Medical Treatment</option>
+                            <option value="hospitalization">Hospitalization</option>
+                            <option value="death">Death/Fatality</option>
+                            <option value="disability">Disability</option>
+                            <option value="property_damage">Property Damage</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Location</label>
+                        <select name="location" required>
+                            <option value="">Select location</option>
+                            <option value="urban">Urban</option>
+                            <option value="suburban">Suburban</option>
+                            <option value="rural">Rural</option>
+                            <option value="highway">Highway</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Service Provider/Hospital Name</label>
+                        <input type="text" name="hospital_name" required placeholder="e.g., Hospital_1, Clinic_A">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary">Analyze Claim</button>
+            </form>
+        </div>
+
+        <div class="result-card" id="resultCard" style="display: none;">
+            <h2>Analysis Result</h2>
+            
+            <div class="risk-gauge">
+                <div class="gauge-container">
+                    <div class="gauge-value" id="riskScore">0</div>
+                    <div class="gauge-label">Risk Score</div>
+                </div>
+                <div class="risk-level" id="riskLevel">-</div>
+            </div>
+
+            <div class="prediction-result" id="predictionResult"></div>
+
+            <div class="explanation-section">
+                <h3>Key Factors</h3>
+                <div id="explanationList"></div>
+            </div>
+
+            <div class="summary-section">
+                <h3>Summary</h3>
+                <p id="summaryText"></p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('predictForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const formData = new FormData(e.target);
+        const data = Object.fromEntries(formData.entries());
+        
+        // Convert numeric fields
+        data.claim_amount = parseFloat(data.claim_amount);
+        data.customer_age = parseInt(data.customer_age);
+        data.previous_claims = parseInt(data.previous_claims);
+        data.policy_age = parseInt(data.policy_age);
+        data.days_since_policy = parseInt(data.days_since_policy);
+        
+        try {
+            const response = await fetch('/api/predict', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                displayResult(result.prediction, result.explanation);
+            } else {
+                alert('Error: ' + result.error);
+            }
+        } catch (error) {
+            alert('Error analyzing claim: ' + error.message);
+        }
+    });
+
+    function displayResult(prediction, explanation) {
+        const resultCard = document.getElementById('resultCard');
+        resultCard.style.display = 'block';
+        
+        // Update risk score
+        document.getElementById('riskScore').textContent = prediction.risk_score;
+        
+        // Update risk level
+        const riskLevel = document.getElementById('riskLevel');
+        riskLevel.textContent = prediction.risk_level + ' Risk';
+        riskLevel.className = 'risk-level risk-' + prediction.risk_level.toLowerCase();
+        
+        // Update prediction result
+        const predResult = document.getElementById('predictionResult');
+        predResult.className = 'prediction-result ' + (prediction.is_fraud ? 'fraud' : 'genuine');
+        predResult.innerHTML = `
+            <strong>${prediction.is_fraud ? '⚠️ Fraudulent' : '✓ Genuine'}</strong>
+            <span>Confidence: ${(prediction.fraud_probability * 100).toFixed(1)}%</span>
+        `;
+        
+        // Update explanation
+        const explanationList = document.getElementById('explanationList');
+        explanationList.innerHTML = explanation.top_factors.map(factor => `
+            <div class="factor-item">
+                <span class="factor-name">${factor.feature}</span>
+                <span class="factor-impact ${factor.impact}">${factor.impact} risk</span>
+            </div>
+        `).join('');
+        
+        // Update summary
+        document.getElementById('summaryText').textContent = explanation.summary;
+        
+        // Scroll to result
+        resultCard.scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+{% endblock %}

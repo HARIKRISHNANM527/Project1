@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - ClaimWatch AI{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="page-header">
+        <h1>Fraud Detection Dashboard</h1>
+        <p>Real-time insurance claim monitoring and analytics</p>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">📊</div>
+            <div class="stat-content">
+                <h3 id="total-claims">0</h3>
+                <p>Total Claims</p>
+            </div>
+        </div>
+        <div class="stat-card fraud">
+            <div class="stat-icon">⚠️</div>
+            <div class="stat-content">
+                <h3 id="fraud-claims">0</h3>
+                <p>Fraudulent Claims</p>
+            </div>
+        </div>
+        <div class="stat-card success">
+            <div class="stat-icon">✓</div>
+            <div class="stat-content">
+                <h3 id="genuine-claims">0</h3>
+                <p>Genuine Claims</p>
+            </div>
+        </div>
+        <div class="stat-card warning">
+            <div class="stat-icon">💰</div>
+            <div class="stat-content">
+                <h3 id="fraud-amount">$0</h3>
+                <p>Fraud Amount Detected</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="charts-grid">
+        <div class="chart-card">
+            <h3>Model Performance</h3>
+            <canvas id="performanceChart"></canvas>
+        </div>
+        <div class="chart-card">
+            <h3>Fraud Trends</h3>
+            <canvas id="trendsChart"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-card full-width">
+        <h3>Risk Distribution</h3>
+        <canvas id="riskChart"></canvas>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Load dashboard data
+    async function loadDashboard() {
+        try {
+            // Load analytics
+            const analyticsRes = await fetch('/api/analytics');
+            const analytics = await analyticsRes.json();
+            
+            if (analytics.success) {
+                updateStats(analytics.statistics);
+                updateTrendsChart(analytics.trends);
+            }
+            
+            // Load model performance
+            const perfRes = await fetch('/api/model-performance');
+            const perf = await perfRes.json();
+            
+            if (perf.success) {
+                updatePerformanceChart(perf.metrics);
+            }
+        } catch (error) {
+            console.error('Error loading dashboard:', error);
+        }
+    }
+
+    function updateStats(stats) {
+        document.getElementById('total-claims').textContent = stats.total_claims;
+        document.getElementById('fraud-claims').textContent = stats.fraud_claims;
+        document.getElementById('genuine-claims').textContent = stats.genuine_claims;
+        document.getElementById('fraud-amount').textContent = 
+            '$' + (stats.fraud_amount || 0).toLocaleString();
+    }
+
+    function updatePerformanceChart(metrics) {
+        const ctx = document.getElementById('performanceChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Accuracy', 'Precision', 'Recall', 'F1 Score', 'ROC-AUC'],
+                datasets: [{
+                    label: 'Score',
+                    data: [
+                        metrics.accuracy * 100,
+                        metrics.precision * 100,
+                        metrics.recall * 100,
+                        metrics.f1_score * 100,
+                        metrics.roc_auc * 100
+                    ],
+                    backgroundColor: [
+                        'rgba(59, 130, 246, 0.8)',
+                        'rgba(16, 185, 129, 0.8)',
+                        'rgba(245, 158, 11, 0.8)',
+                        'rgba(139, 92, 246, 0.8)',
+                        'rgba(236, 72, 153, 0.8)'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100
+                    }
+                }
+            }
+        });
+    }
+
+    function updateTrendsChart(trends) {
+        const ctx = document.getElementById('trendsChart').getContext('2d');
+        const dailyData = trends.daily || [];
+        
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: dailyData.map(d => d.date),
+                datasets: [{
+                    label: 'Fraud Claims',
+                    data: dailyData.map(d => d.fraud_count),
+                    borderColor: 'rgb(239, 68, 68)',
+                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    tension: 0.4
+                }, {
+                    label: 'Total Claims',
+                    data: dailyData.map(d => d.total_count),
+                    borderColor: 'rgb(59, 130, 246)',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true
+            }
+        });
+    }
+
+    // Load on page load
+    loadDashboard();
+</script>
+{% endblock %}
